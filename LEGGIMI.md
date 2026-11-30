@@ -33,6 +33,12 @@ Le modifiche agli scontrini usano sempre `update`, così l'array `storico` di Su
 In Summer Database una prenotazione con scontrini non si può eliminare: prima gli scontrini vanno spostati
 su un'altra prenotazione o eliminati.
 
+### Cliente e Periodo nel modulo (dal 30/11/2026)
+Nel modulo Nuovo/Modifica la prenotazione si sceglie con due menu: **Cliente** (prima voce "Spesa generale della villa")
+e **Periodo** (solo le date di quel cliente; scelto da solo se è uno). Scegliendo il periodo si sceglie il cliente.
+La scelta resta nel menu nascosto `prenotazioneId` (`syncCP`); la scelta automatica per data dello scontrino funziona come prima.
+Un cliente senza periodo non si salva.
+
 ### Collegamento scontrino → prenotazione (`trovaPren`)
 1. `bookings[prenotazioneId]` se esiste e ha lo stesso `villaId`. Non si controllano più le date della copia:
    se le date della prenotazione cambiano, lo scontrino resta collegato (dal 16/11/2026).

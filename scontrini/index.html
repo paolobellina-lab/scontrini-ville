@@ -73,10 +73,14 @@
           <label>Importo (€)<input name="importo" inputmode="decimal" placeholder="0,00" required></label>
         </div>
         <label>Villa<select name="villaId" required></select></label>
-        <label>Prenotazione
-          <select name="prenotazioneId"></select>
-          <small id="pren-hint" class="muted" style="font-weight:400"></small>
-        </label>
+        <div>
+          <div class="grid2">
+            <label>Cliente<select id="f-cli"></select></label>
+            <label>Periodo<select id="f-per"></select></label>
+          </div>
+          <select name="prenotazioneId" hidden aria-hidden="true"></select>
+          <small id="pren-hint" class="muted" style="font-weight:400;display:block;margin-top:6px"></small>
+        </div>
         <label>Categoria<select name="categoria"></select>
           <small id="cat-hint" class="muted" style="font-weight:400"></small>
         </label>
@@ -389,9 +393,31 @@ function autoPren() {
   $("pren-hint").textContent = prenManuale ? "" :
     p ? "Scelta in automatico: prenotazione in corso nella data dello scontrino." :
     f.villaId.value && f.data.value ? "Nessuna prenotazione in corso in quella data." : "";
+  syncCP();
   menuCategorie();
   aggiornaHintCategoria();
 }
+/* Cliente e Periodo separati: la prenotazione scelta resta in prenotazioneId (nascosto).
+   Il cliente mostra solo i suoi periodi (uno solo = scelto da solo); scegliendo il periodo si sceglie il cliente. */
+const cliKey = (p) => String(p.ospite || "").trim().toLowerCase();
+function syncCP(cliForce) {
+  const vid = f.villaId.value, list = pren.filter((p) => p.villaId === vid && prenVisibile(p)).slice().reverse();
+  const pSel = list.find((p) => p.id === f.prenotazioneId.value);
+  const cli = cliForce !== undefined ? cliForce : pSel ? cliKey(pSel) : "";
+  const clienti = []; list.forEach((p) => { if (!clienti.some((c) => c[0] === cliKey(p))) clienti.push([cliKey(p), p.ospite]); });
+  clienti.sort((a, b) => a[1].localeCompare(b[1], "it"));
+  $("f-cli").innerHTML = `<option value="">Spesa generale della villa</option>` + clienti.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join("");
+  $("f-cli").value = cli; $("f-cli").disabled = !vid;
+  const per = cli ? list.filter((p) => cliKey(p) === cli) : [];
+  $("f-per").innerHTML = !cli ? `<option value="">—</option>` : (pSel && per.includes(pSel) ? "" : `<option value="">Scegli il periodo…</option>`) +
+    per.map((p) => `<option value="${esc(p.id)}">${dataIt(p.checkIn)} → ${dataIt(p.checkOut)}</option>`).join("");
+  $("f-per").value = pSel && per.includes(pSel) ? pSel.id : ""; $("f-per").disabled = !cli;
+}
+$("f-cli").onchange = () => { const cli = $("f-cli").value, vid = f.villaId.value;
+  const per = cli ? pren.filter((p) => p.villaId === vid && prenVisibile(p) && cliKey(p) === cli) : [];
+  prenManuale = true; f.prenotazioneId.value = per.length === 1 ? per[0].id : "";
+  autoPren(); if (cli && per.length !== 1) syncCP(cli); };
+$("f-per").onchange = () => { prenManuale = true; f.prenotazioneId.value = $("f-per").value; if ($("f-per").value) autoPren(); else syncCP($("f-cli").value); };
 f.villaId.onchange = () => { prenManuale = false; renderPrenSelect(); };
 f.data.onchange = () => { prenManuale = false; autoPren(); };
 f.prenotazioneId.onchange = () => { prenManuale = true; autoPren(); };
@@ -420,6 +446,7 @@ f.onsubmit = async (e) => {
   const importo = parseImporto(f.importo.value);
   if (!(importo > 0)) return toast("Importo non valido");
   if (!pagamento && !pagamentoAltro) return toast("Scegli il metodo di pagamento: contanti, carta o bonifico");
+  if ($("f-cli").value && !f.prenotazioneId.value) return toast("Scegli il periodo del cliente (o \"Spesa generale della villa\")");
   if (!editId && !fotoNuova && !confirm("Salvare lo scontrino senza foto?")) return;
 
   const pSel = pren.find((p) => p.id === f.prenotazioneId.value);
@@ -558,6 +585,7 @@ $("lista").onclick = async (e) => {
   renderPrenSelect();
   const pTrov = trovaPren(s, pren);
   f.prenotazioneId.value = pTrov && !pTrov.nonInCalendario ? pTrov.id : "";
+  syncCP();
   menuCategorie();
   aggiornaHintCategoria();
   if (pTrov?.nonInCalendario) document.getElementById("pren-hint").textContent =
@@ -731,6 +759,7 @@ $("sc-lista").onclick = (e) => {
   prenManuale = true;
   renderPrenSelect();
   f.prenotazioneId.value = p.id;
+  syncCP(); menuCategorie(); aggiornaHintCategoria();
   showTab("nuovo");
 };
 </script>
