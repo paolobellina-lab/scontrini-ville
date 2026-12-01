@@ -694,7 +694,7 @@ $("sc-q").oninput = renderSchede;
    Uscite: note spese pagate in contanti (scontrini.contantiDi, o chi le ha inserite), restituzioni del deposito in contanti,
    spese personali in contanti, contanti riconsegnati. Le spese personali con carta o bonifico non scalano i contanti. */
 const VOCI_BORS_DEF = ["Pausa pranzo", "Benzina", "Rimborso", "Altro"];
-const TIPI_BORS = { prelievo: "Prelievo contanti", spesa: "Spesa personale", riconsegna: "Contanti riconsegnati" };
+const TIPI_BORS = { prelievo: "Prelievo contanti", spesa: "Spesa personale", riconsegna: "Contanti riconsegnati", scambio: "Scambio contanti" };
 let bors = [], bsErr = null, vociBors = VOCI_BORS_DEF, bsTipo = null, bsPag = null, bsFoto = null;
 function movBors() {
   const me = (user?.email || "").toLowerCase(); const out = [];
@@ -707,7 +707,10 @@ function movBors() {
   bors.forEach((x) => {
     const met = x.tipo === "spesa" ? x.pagamento || "contanti" : "contanti";
     if (met !== "contanti") return;
-    out.push({ data: x.data || "", segno: x.tipo === "prelievo" ? 1 : -1, importo: Number(x.importo) || 0, titolo: TIPI_BORS[x.tipo] || x.tipo, sotto: [x.tipo === "spesa" ? x.voce : "", x.nota].filter(Boolean).join(" · ") });
+    // scambio contanti tra due borsellini (inserito da Summer Database): verso "in" = ricevuti, "out" = dati a un altro
+    const entra = x.tipo === "prelievo" || (x.tipo === "scambio" && x.verso === "in");
+    const sc = x.tipo === "scambio" ? (x.verso === "in" ? "ricevuti da " : "dati a ") + (x.controparte || "") : "";
+    out.push({ data: x.data || "", segno: entra ? 1 : -1, importo: Number(x.importo) || 0, titolo: TIPI_BORS[x.tipo] || x.tipo, sotto: [x.tipo === "spesa" ? x.voce : "", sc, x.nota].filter(Boolean).join(" · ") });
   });
   return out.sort((a, b) => a.data.localeCompare(b.data));
 }
